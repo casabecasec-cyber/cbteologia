@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corpus Doctrinae — Teología Sistemática Evangélica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --ink: #12161f;
+    --ink-2: #1b212d;
+    --ink-3: #262e3d;
+    --gold: #b3893f;
+    --gold-bright: #d4ad63;
+    --burgundy: #7a2b2e;
+    --parchment: #ece4d0;
+    --parchment-2: #f4eeda;
+    --parchment-ink: #2a2116;
+    --text-soft: #cfd3dc;
+    --text-dim: #8b93a3;
+    --ok: #6f9a72;
+    --serif-display: 'Cormorant Garamond', serif;
+    --serif-body: 'Source Serif 4', serif;
+    --sans: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--ink); color:var(--text-soft); font-family:var(--sans);
+    min-height:100vh;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(179,137,63,0.06), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(122,43,46,0.08), transparent 45%);
+  }
+  ::selection{ background:var(--gold); color:var(--ink); }
+
+  /* ---------- LOGIN ---------- */
+  #login-screen{
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .login-card{
+    width:100%; max-width:380px; background:var(--ink-2); border:1px solid var(--ink-3);
+    border-radius:4px; padding:36px 32px; position:relative;
+  }
+  .login-card::before{
+    content:''; position:absolute; inset:8px; border:1px solid rgba(179,137,63,0.35); border-radius:2px; pointer-events:none;
+  }
+  .seal{
+    width:52px; height:52px; border-radius:50%; border:2px solid var(--gold);
+    display:flex; align-items:center; justify-content:center; margin:0 auto 18px;
+    font-family:var(--serif-display); font-size:26px; color:var(--gold-bright); font-weight:700;
+  }
+  .login-card h1{
+    font-family:var(--serif-display); font-size:26px; text-align:center; margin:0 0 4px; color:var(--parchment-2); font-weight:600;
+  }
+  .login-card p.sub{ text-align:center; color:var(--text-dim); font-size:13px; margin:0 0 26px; letter-spacing:.03em;}
+  .login-card input{
+    width:100%; padding:11px 13px; margin-bottom:12px; border-radius:3px; border:1px solid var(--ink-3);
+    background:var(--ink); color:var(--text-soft); font-family:var(--sans); font-size:14px;
+  }
+  .login-card input:focus{ outline:2px solid var(--gold); outline-offset:1px; }
+  .login-card button{
+    width:100%; padding:12px; border-radius:3px; border:none; background:var(--gold); color:var(--ink);
+    font-family:var(--sans); font-weight:600; font-size:14px; cursor:pointer; margin-top:6px; letter-spacing:.02em;
+  }
+  .login-card button:hover{ background:var(--gold-bright); }
+  .login-card button.secondary{ background:transparent; border:1px solid var(--ink-3); color:var(--text-soft); margin-top:8px; }
+  #login-error{ color:#d98686; font-size:12.5px; margin-top:10px; min-height:16px; text-align:center; }
+
+  /* ---------- APP SHELL ---------- */
+  #app{ display:none; min-height:100vh; }
+  #app.visible{ display:flex; }
+  #sidebar{
+    width:300px; flex-shrink:0; background:var(--ink-2); border-right:1px solid var(--ink-3);
+    display:flex; flex-direction:column; height:100vh; position:sticky; top:0;
+  }
+  #sidebar-head{ padding:24px 20px 16px; border-bottom:1px solid var(--ink-3); }
+  #sidebar-head .brand{ font-family:var(--serif-display); font-size:21px; color:var(--parchment-2); font-weight:600; letter-spacing:.02em;}
+  #sidebar-head .brand small{ display:block; font-family:var(--sans); font-size:10.5px; letter-spacing:.14em; color:var(--gold); text-transform:uppercase; margin-top:3px;}
+  .global-progress{ margin-top:16px; }
+  .global-progress .bar-track{ height:5px; background:var(--ink-3); border-radius:3px; overflow:hidden; }
+  .global-progress .bar-fill{ height:100%; background:linear-gradient(90deg,var(--gold),var(--gold-bright)); border-radius:3px; transition:width .5s ease; }
+  .global-progress .label{ display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:6px; }
+
+  #fase-list{ flex:1; overflow-y:auto; padding:10px 12px; }
+  .fase-item{
+    display:flex; align-items:center; gap:12px; padding:11px 10px; border-radius:4px; cursor:pointer;
+    margin-bottom:2px; transition:background .15s;
+  }
+  .fase-item:hover{ background:var(--ink-3); }
+  .fase-item.active{ background:var(--ink-3); box-shadow:inset 3px 0 0 var(--gold); }
+  .fase-item.locked{ opacity:.45; cursor:not-allowed; }
+  .ring{
+    width:34px; height:34px; border-radius:50%; flex-shrink:0; position:relative;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring svg{ transform:rotate(-90deg); }
+  .ring .num{ position:absolute; font-family:var(--serif-display); font-size:13px; font-weight:700; color:var(--parchment-2); }
+  .fase-item .info{ min-width:0; }
+  .fase-item .nombre{ font-size:13px; color:var(--parchment-2); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fase-item .meta{ font-size:11px; color:var(--text-dim); margin-top:1px; }
+  #user-box{ padding:14px 20px; border-top:1px solid var(--ink-3); font-size:12px; color:var(--text-dim); display:flex; justify-content:space-between; align-items:center; }
+  #user-box button{ background:none; border:none; color:var(--text-dim); cursor:pointer; font-size:11px; text-decoration:underline; font-family:var(--sans);}
+
+  /* ---------- MAIN CONTENT ---------- */
+  #main{ flex:1; overflow-y:auto; height:100vh; }
+  #main-inner{ max-width:760px; margin:0 auto; padding:48px 40px 100px; }
+  .fase-header{ margin-bottom:36px; }
+  .fase-header .eyebrow{ font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); font-weight:600; }
+  .fase-header h1{ font-family:var(--serif-display); font-size:40px; color:var(--parchment-2); margin:6px 0 10px; font-weight:600; }
+  .fase-header .desc{ color:var(--text-soft); font-size:15px; line-height:1.6; max-width:60ch; }
+
+  .leccion-nav{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:32px; }
+  .leccion-chip{
+    padding:7px 13px; border-radius:20px; font-size:12.5px; border:1px solid var(--ink-3); background:var(--ink-2);
+    color:var(--text-dim); cursor:pointer; display:flex; align-items:center; gap:6px;
+  }
+  .leccion-chip.done{ border-color:var(--gold); color:var(--gold-bright); }
+  .leccion-chip.current{ background:var(--ink-3); color:var(--parchment-2); border-color:var(--gold-bright); }
+  .leccion-chip .dot{ width:6px; height:6px; border-radius:50%; background:var(--text-dim); }
+  .leccion-chip.done .dot{ background:var(--gold-bright); }
+
+  .page{
+    background:var(--parchment); color:var(--parchment-ink); border-radius:4px; padding:44px 46px;
+    box-shadow:0 12px 30px rgba(0,0,0,.35);
+    background-image: linear-gradient(var(--parchment), var(--parchment)), repeating-linear-gradient(180deg, transparent 0 38px, rgba(0,0,0,0.015) 38px 39px);
+  }
+  .page h2{ font-family:var(--serif-display); font-size:29px; margin:0 0 4px; font-weight:600; }
+  .page .page-sub{ font-size:12.5px; color:#7a6c52; letter-spacing:.03em; margin-bottom:26px; }
+  .dropcap{
+    float:left; font-family:var(--serif-display); font-size:64px; line-height:52px; padding:6px 10px 0 0;
+    color:var(--burgundy); font-weight:700;
+  }
+  .page-body p{ font-family:var(--serif-body); font-size:16.5px; line-height:1.75; margin:0 0 16px; }
+  .page-body strong{ color:var(--burgundy); }
+
+  .terminos-box{
+    margin:26px 0; border-left:3px solid var(--gold); padding:14px 18px; background:rgba(179,137,63,0.08); border-radius:0 4px 4px 0;
+  }
+  .terminos-box .titulo{ font-size:11px; text-transform:uppercase; letter-spacing:.1em; color:#7a6c52; font-weight:700; margin-bottom:8px; }
+  .termino{ font-family:var(--serif-body); font-size:14.5px; margin-bottom:6px; }
+  .termino .voz{ font-style:italic; font-weight:600; color:var(--burgundy); }
+  .termino .idioma{ font-size:11px; color:#9a8a68; }
+
+  .posturas-box{ margin:28px 0; }
+  .posturas-box .titulo{ font-family:var(--serif-display); font-size:19px; font-weight:600; margin-bottom:12px; color:var(--parchment-ink); }
+  .postura{ background:rgba(0,0,0,0.03); border:1px solid rgba(0,0,0,0.08); border-radius:4px; padding:14px 16px; margin-bottom:10px; }
+  .postura .nombre{ font-weight:700; font-size:14px; margin-bottom:5px; color:var(--burgundy); font-family:var(--sans); }
+  .postura .resumen{ font-family:var(--serif-body); font-size:14.5px; line-height:1.65; }
+
+  .leccion-actions{ display:flex; justify-content:space-between; align-items:center; margin-top:32px; padding-top:20px; border-top:1px solid rgba(0,0,0,0.1); }
+  .btn{ padding:10px 20px; border-radius:3px; border:none; font-family:var(--sans); font-weight:600; font-size:13.5px; cursor:pointer; }
+  .btn-primary{ background:var(--burgundy); color:var(--parchment-2); }
+  .btn-primary:hover{ background:#8f3336; }
+  .btn-ghost{ background:transparent; border:1px solid rgba(0,0,0,0.15); color:var(--parchment-ink); }
+  .marcado{ font-size:12.5px; color:#5a7a5c; font-weight:600; }
+
+  /* Quiz */
+  .quiz-q{ margin-bottom:22px; }
+  .quiz-q .pregunta{ font-family:var(--serif-body); font-size:16px; font-weight:600; margin-bottom:10px; }
+  .opcion{
+    display:block; width:100%; text-align:left; padding:11px 14px; margin-bottom:7px; border-radius:3px;
+    border:1px solid rgba(0,0,0,0.15); background:rgba(255,255,255,0.4); cursor:pointer; font-family:var(--serif-body); font-size:14.5px;
+  }
+  .opcion:hover{ background:rgba(255,255,255,0.7); }
+  .opcion.correcta{ border-color:var(--ok); background:rgba(111,154,114,0.18); }
+  .opcion.incorrecta{ border-color:var(--burgundy); background:rgba(122,43,46,0.12); }
+  .opcion:disabled{ cursor:default; }
+  .explicacion{ font-family:var(--serif-body); font-size:13.5px; color:#5a4f3a; margin-top:6px; padding-left:2px; font-style:italic; }
+  .quiz-result{ text-align:center; padding:30px 0 6px; }
+  .quiz-result .score{ font-family:var(--serif-display); font-size:52px; color:var(--burgundy); font-weight:700; }
+
+  .placeholder-fase{ text-align:center; padding:80px 20px; color:var(--text-dim); }
+  .placeholder-fase .seal-lg{ width:70px; height:70px; border:2px solid var(--ink-3); border-radius:50%; margin:0 auto 20px; display:flex; align-items:center; justify-content:center; font-family:var(--serif-display); font-size:26px; color:var(--ink-3); }
+
+  @media (max-width: 860px){
+    #app.visible{ flex-direction:column; }
+    #sidebar{ width:100%; height:auto; position:relative; max-height:none; }
+    #fase-list{ display:flex; overflow-x:auto; gap:4px; padding:10px; }
+    .fase-item{ flex-direction:column; min-width:88px; text-align:center; }
+    #main{ height:auto; }
+    #main-inner{ padding:28px 18px 80px; }
+    .page{ padding:28px 22px; }
+  }
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-card">
+    <div class="seal">CD</div>
+    <h1>Corpus Doctrinae</h1>
+    <p class="sub">Teología sistemática evangélica, por fases</p>
+    <input type="email" id="login-email" placeholder="Correo electrónico" autocomplete="username">
+    <input type="password" id="login-pass" placeholder="Contraseña" autocomplete="current-password">
+    <button id="btn-login">Ingresar</button>
+    <button id="btn-register" class="secondary">Crear cuenta</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-head">
+      <div class="brand">Corpus Doctrinae<small>Teología Sistemática</small></div>
+      <div class="global-progress">
+        <div class="bar-track"><div class="bar-fill" id="global-bar" style="width:0%"></div></div>
+        <div class="label"><span>Avance total</span><span id="global-pct">0%</span></div>
+      </div>
+    </div>
+    <div id="fase-list"></div>
+    <div id="user-box">
+      <span id="user-email">—</span>
+      <button id="btn-logout">Salir</button>
+    </div>
+  </div>
+  <div id="main">
+    <div id="main-inner"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   FIREBASE CONFIG
+   Reemplaza esto con el mismo config del proyecto casabecas-8afea
+   que usas en tus otras apps (Manual Vital, Synapse, etc.)
+========================================================= */
+const firebaseConfig = {
+  apiKey: "AIzaSyDnciWUp7T2grbtOVp7gvdlBUA8i2LiplI",
+  authDomain: "casabecas-8afea.firebaseapp.com",
+  databaseURL: "https://casabecas-8afea-default-rtdb.firebaseio.com",
+  projectId: "casabecas-8afea",
+  storageBucket: "casabecas-8afea.firebasestorage.app",
+  messagingSenderId: "557254185529",
+  appId: "1:557254185529:web:5f005fb866ba180fd473e8"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let currentUser = null;
+let progreso = {}; // { "f1_l1": true, "f1_examen": {score: 5, total: 6, aprobado: true}, ... }
+let faseActivaId = null;
+let leccionActivaId = null;
+
+/* =========================================================
+   CONTENIDO — FASE 1: PROLEGÓMENA (completa)
+   Fases 2–10: estructura y títulos listos, contenido en construcción
+========================================================= */
+const FASES = [
+  {
+    id:'f1', numero:1, nombre:'Prolegómena',
+    desc:'Los fundamentos previos a toda teología: qué es la teología, cómo conocemos a Dios, y la relación entre razón y fe. Todo sistema doctrinal descansa sobre estas decisiones iniciales.',
+    activa:true,
+    lecciones:[
+      {
+        id:'l1', titulo:'¿Qué es la teología? Definición y necesidad',
+        contenido:`<p><span class="dropcap">L</span>a palabra <em>teología</em> proviene del griego <strong>theos</strong> (Dios) y <strong>logos</strong> (palabra, razón, estudio), y significa literalmente "el estudio de Dios" o "el discurso acerca de Dios". La teología sistemática es la disciplina que organiza de manera lógica y coherente todo lo que la Escritura enseña sobre Dios, el hombre, la salvación, la iglesia y las últimas cosas, buscando presentar una doctrina unificada y no contradictoria.</p>
+        <p>A diferencia de la teología bíblica, que estudia la revelación siguiendo el desarrollo histórico y progresivo de cada libro o autor bíblico, la teología sistemática toma el resultado de ese estudio y lo organiza temáticamente: Bibliología, Teología Propia, Antropología, Cristología, Pneumatología, Soteriología, Eclesiología y Escatología.</p>
+        <p>¿Por qué es necesaria? Porque la fe cristiana no es un sentimiento vago sino una confesión con contenido definido. Pablo exhorta a Timoteo a <strong>"retener la forma de las sanas palabras"</strong> (2 Timoteo 1:13, RVR1960), lo cual presupone que existe un cuerpo de doctrina coherente que puede ser retenido, enseñado y defendido. Sin teología sistemática, la iglesia queda expuesta a "todo viento de doctrina" (Efesios 4:14).</p>`,
+        terminos:[
+          {termino:'θεός (theos)', idioma:'Griego', significado:'Dios; raíz de "teología".'},
+          {termino:'λόγος (logos)', idioma:'Griego', significado:'Palabra, razón, discurso, estudio ordenado.'}
+        ]
+      },
+      {
+        id:'l2', titulo:'Fuentes del conocimiento teológico: revelación general y especial',
+        contenido:`<p><span class="dropcap">D</span>ios se ha dado a conocer de dos maneras. La <strong>revelación general</strong> es aquella que Dios comunica a través de la creación, la providencia y la conciencia moral, accesible a toda la humanidad sin distinción. Salmos 19:1 declara: "Los cielos cuentan la gloria de Dios". Romanos 1:19-20 añade que "lo invisible de él, su eterno poder y deidad, se hace claramente visible... de modo que no tienen excusa".</p>
+        <p>La <strong>revelación especial</strong> es la comunicación directa y verbal de Dios, dada primero a través de profetas, luego encarnada en Cristo (Hebreos 1:1-2), y finalmente inscripturada en la Biblia. Solo la revelación especial contiene el mensaje de salvación; la revelación general basta para dejar al hombre "sin excusa" (Romanos 1:20) pero no para salvarlo, precisamente porque el hombre suprime esa verdad "con injusticia" (Romanos 1:18).</p>
+        <p>La teología sistemática evangélica sostiene que ambas revelaciones son coherentes entre sí porque provienen del mismo Dios, y que la revelación especial —la Escritura— funciona como lente interpretativa (norma normans) sobre la revelación general.</p>`,
+        terminos:[
+          {termino:'revelatio generalis', idioma:'Latín teológico', significado:'Revelación a través de la naturaleza y la conciencia.'},
+          {termino:'revelatio specialis', idioma:'Latín teológico', significado:'Revelación verbal directa de Dios, culminada en la Escritura.'}
+        ]
+      },
+      {
+        id:'l3', titulo:'La cognoscibilidad de Dios: ¿puede el hombre conocer a Dios?',
+        contenido:`<p><span class="dropcap">A</span>ntes de construir cualquier doctrina, la teología debe responder una pregunta previa: ¿es posible, siquiera en principio, que una criatura finita conozca al Dios infinito? El agnosticismo teológico responde que no; el panteísmo disuelve la distinción entre Creador y creación; el evangelicalismo histórico sostiene una posición intermedia llamada <strong>conocimiento analógico</strong>.</p>
+        <p>Dios es incomprensible en el sentido de que ninguna criatura puede abarcar su esencia por completo (Job 11:7, Romanos 11:33-34), pero es cognoscible en el sentido de que se ha revelado verdaderamente, aunque de forma acomodada a la capacidad humana. Juan Calvino llamó a esto <em>accommodatio</em>: Dios "balbucea" con nosotros como una nodriza con un niño, no porque mienta, sino porque adapta la revelación a nuestra capacidad finita sin falsear el contenido.</p>
+        <p>Esta distinción entre "conocer verdaderamente" y "conocer exhaustivamente" es crucial: evita tanto el escepticismo (que niega que podamos conocer algo cierto de Dios) como la arrogancia racionalista (que pretende conocerlo exhaustivamente mediante la sola razón).</p>`,
+        terminos:[
+          {termino:'accommodatio', idioma:'Latín (Calvino)', significado:'Adaptación divina de la revelación a la capacidad humana finita.'},
+          {termino:'incomprensibilidad', idioma:'Teológico', significado:'Dios no puede ser abarcado exhaustivamente por la mente finita, aunque sí conocido verdaderamente.'}
+        ]
+      },
+      {
+        id:'l4', titulo:'Razón y fe: modelos de relación',
+        contenido:`<p><span class="dropcap">C</span>ómo se relacionan la razón humana y la fe en Dios ha sido una de las preguntas centrales de la prolegómena a través de la historia. La forma en que un teólogo responde esta pregunta determina cómo construirá todo su sistema doctrinal.</p>`,
+        posturas:[
+          {nombre:'Racionalismo teológico', resumen:'Sostiene que la razón humana, operando de forma autónoma, puede establecer las verdades esenciales de la fe y debe servir como juez final de la revelación. Sus críticos señalan que esto subordina la Escritura a la razón caída, invirtiendo el orden bíblico de autoridad.'},
+          {nombre:'Fideísmo', resumen:'Sostiene que la fe no requiere ni admite justificación racional; creer es un salto que trasciende la razón (asociado a lecturas de Kierkegaard). Sus críticos objetan que esto hace la fe arbitraria e indefendible ante el escepticismo.'},
+          {nombre:'Evidencialismo clásico', resumen:'Sostiene que la fe cristiana puede y debe apoyarse en evidencias históricas y argumentos racionales (cumplimiento profético, resurrección, diseño) que la hacen razonable antes de creer. Común en la apologética clásica (Aquino, Norman Geisler).'},
+          {nombre:'Presuposicionalismo', resumen:'Sostiene que no existe neutralidad racional; toda razón opera desde presuposiciones últimas, y la existencia de Dios es la precondición necesaria para la inteligibilidad misma (Van Til, Bahnsen). La razón no prueba a Dios desde cero, sino que presupone su existencia para poder razonar en absoluto.'}
+        ],
+        contenidoFinal:`<p>La mayoría de los sistemáticos evangélicos contemporáneos adoptan una síntesis: la razón es un instrumento dado por Dios, confiable pero no autónomo ni neutral, y opera legítimamente <em>bajo</em> la autoridad de la Escritura, no por encima de ella (fides quaerens intellectum — "fe buscando entendimiento", Anselmo de Canterbury).</p>`
+      },
+      {
+        id:'l5', titulo:'Métodos en teología: exégesis, bíblica, sistemática e histórica',
+        contenido:`<p><span class="dropcap">L</span>a construcción responsable de la doctrina sigue un orden metodológico. La <strong>exégesis</strong> analiza un pasaje específico en su idioma original, contexto histórico-cultural y gramática. La <strong>teología bíblica</strong> traza el desarrollo progresivo de un tema a través de la historia de la redención, respetando la diversidad de los autores y periodos (por ejemplo, cómo se desarrolla la doctrina del pacto desde Génesis hasta Apocalipsis).</p>
+        <p>La <strong>teología sistemática</strong> toma los resultados de la exégesis y la teología bíblica y los organiza lógicamente por temas, poniendo en diálogo todos los pasajes relevantes de toda la Escritura sobre un tema dado (por ejemplo, todo lo que la Biblia enseña sobre la naturaleza de Dios). La <strong>teología histórica</strong> estudia cómo la iglesia ha entendido y formulado estas doctrinas a través de los siglos, sirviendo como control contra el individualismo interpretativo.</p>
+        <p>Estos cuatro métodos no compiten sino que se necesitan mutuamente: una sistemática sin exégesis se vuelve especulativa; una exégesis sin teología histórica se vuelve arrogante, ignorando que "una nube tan grande de testigos" (Hebreos 12:1) ya ha reflexionado antes sobre estos textos.</p>`,
+        terminos:[
+          {termino:'exégesis', idioma:'Griego: ἐξήγησις', significado:'Extraer el significado de un texto según su contexto original.'},
+          {termino:'eiségesis', idioma:'Griego (contraste)', significado:'Imponer un significado externo al texto; el error opuesto a la exégesis.'}
+        ]
+      },
+      {
+        id:'l6', titulo:'La analogía de la fe y la regla de fe',
+        contenido:`<p><span class="dropcap">L</span>a <strong>analogía de la fe</strong> (analogia fidei) es el principio hermenéutico según el cual ningún pasaje bíblico debe interpretarse de manera que contradiga la enseñanza clara del resto de la Escritura. Puesto que Dios es el autor último de toda la Biblia y no se contradice a sí mismo, los pasajes oscuros deben interpretarse a la luz de los pasajes claros (Escritura interpreta Escritura), no al revés.</p>
+        <p>La <strong>regla de fe</strong> (regula fidei) en la iglesia antigua se refería a un resumen breve de las doctrinas centrales —muy similar a los credos posteriores— que servía como marco orientador para leer correctamente la Escritura frente a lecturas heréticas (como las gnósticas). Es importante notar que para la teología evangélica esta "regla" nunca tuvo autoridad independiente de la Escritura, sino que era considerada un resumen fiel de su contenido esencial.</p>
+        <p>Ambos principios protegen contra dos errores opuestos: el atomismo interpretativo (leer versículos aislados sin conexión al todo) y el tradicionalismo (dar a la tradición eclesial autoridad igual o superior a la Escritura misma, sola Scriptura).</p>`,
+        terminos:[
+          {termino:'analogia fidei', idioma:'Latín', significado:'Principio de interpretar los pasajes oscuros a la luz de los claros.'},
+          {termino:'regula fidei', idioma:'Latín', significado:'Resumen doctrinal usado en la iglesia antigua como guía interpretativa.'}
+        ]
+      },
+      {
+        id:'l7', titulo:'El problema del mal como cuestión prolegoménica',
+        contenido:`<p><span class="dropcap">A</span>unque la teodicea suele tratarse en detalle bajo la doctrina de Dios o la providencia, la pregunta por el mal aparece ya en la prolegómena porque condiciona la credibilidad misma del sistema: ¿cómo puede un Dios que se revela como todopoderoso y bueno (Salmo 145:9,17) coexistir con el sufrimiento y el mal moral en el mundo?</p>
+        <p>La respuesta evangélica clásica distingue entre el <strong>decreto</strong> de Dios (su plan soberano, que incluye la permisión del mal para fines mayores, Génesis 50:20) y la <strong>autoría</strong> del mal (que la Escritura nunca atribuye a Dios; Santiago 1:13 declara que Dios "no puede ser tentado por el mal, ni él tienta a nadie"). El mal entra por la libre rebelión de la criatura, no por la voluntad positiva de Dios, aunque Dios lo permite y lo gobierna soberanamente sin ser su autor moral.</p>
+        <p>Esta distinción —permitir sin causar, decretar sin autorizar moralmente— es una de las más delicadas de toda la teología sistemática y se retomará con mayor profundidad en las fases de Teología Propia y Antropología.</p>`,
+        terminos:[
+          {termino:'teodicea', idioma:'Griego: theos + dike (justicia)', significado:'Defensa racional de la justicia de Dios frente a la existencia del mal.'}
+        ]
+      },
+      {
+        id:'l8', titulo:'Presuposiciones y cosmovisión cristiana',
+        contenido:`<p><span class="dropcap">T</span>oda persona se acerca a la Escritura y al mundo con presuposiciones: creencias básicas no derivadas de otras, que funcionan como el punto de partida de todo razonamiento posterior. Nadie razona "desde cero"; incluso la afirmación "debo cuestionarlo todo" es ya una presuposición.</p>
+        <p>La cosmovisión cristiana evangélica parte de presuposiciones específicas: que Dios existe y se ha revelado, que la Escritura es su Palabra inspirada y con autoridad final, que el hombre es criatura caída pero portador de la imagen de Dios, y que la historia se mueve hacia un propósito redentor definido por Dios (Efesios 1:9-10). Estas presuposiciones no se "prueban" desde una neutralidad supuestamente objetiva —tal neutralidad no existe—, sino que se muestran coherentes, explicativas de la realidad y consistentes con la propia experiencia humana de la moral, la razón y el significado.</p>
+        <p>Reconocer las propias presuposiciones —y las del interlocutor— es un ejercicio de honestidad intelectual que previene el mito de la "lectura neutral" de la Biblia o de la ciencia.</p>`,
+        terminos:[
+          {termino:'cosmovisión', idioma:'Weltanschauung (alemán)', significado:'Marco interpretativo básico desde el cual una persona entiende la realidad.'}
+        ]
+      },
+      {
+        id:'l9', titulo:'Apologética y su relación con la teología sistemática',
+        contenido:`<p><span class="dropcap">L</span>a apologética (de <strong>apología</strong>, "defensa") es la disciplina que articula y defiende racionalmente la fe cristiana frente a objeciones internas y externas, siguiendo el mandato de 1 Pedro 3:15: "estad siempre preparados para presentar defensa... ante todo el que os demande razón de la esperanza que hay en vosotros".</p>
+        <p>La teología sistemática provee el contenido que la apologética defiende; sin sistemática, la apologética carece de sustancia doctrinal. A su vez, la apologética expone a la teología sistemática a las preguntas reales del mundo, evitando que se vuelva una disciplina puramente académica y desconectada. Las principales escuelas apologéticas —evidencialista, presuposicionalista, clásica y cumulativa— corresponden, no por casualidad, a los distintos modelos de razón y fe estudiados en la lección 4.</p>`,
+        terminos:[
+          {termino:'ἀπολογία (apología)', idioma:'Griego', significado:'Defensa formal, discurso de defensa ante una acusación.'}
+        ]
+      },
+      {
+        id:'l10', titulo:'Breve historia de la teología sistemática',
+        contenido:`<p><span class="dropcap">L</span>a organización sistemática de la doctrina no nació con la Reforma, aunque alcanzó allí una madurez decisiva. Los padres apostólicos y apologistas (siglos I-II) defendieron doctrinas puntuales frente a herejías. Los concilios ecuménicos (Nicea 325, Constantinopla 381, Éfeso 431, Calcedonia 451) sistematizaron la Trinidad y la Cristología en respuesta a controversias concretas —el sistema nace de la necesidad pastoral de responder al error, no de la especulación abstracta.</p>
+        <p>La escolástica medieval (Pedro Lombardo, Tomás de Aquino) produjo las primeras "sumas" teológicas de gran alcance. La Reforma (Calvino, "Institución de la Religión Cristiana", 1536-1559; Melanchthon) reorganizó la teología alrededor de sola Scriptura, sola fide y sola gratia. La ortodoxia protestante post-reforma (siglos XVII-XVIII) produjo sistemáticas de gran precisión escolástica. En el siglo XIX y XX, Charles Hodge, Louis Berkhof, y más recientemente Wayne Grudem y Millard Erickson, consolidaron la tradición sistemática evangélica en la forma que esta app sigue de cerca.</p>`,
+        terminos:[
+          {termino:'escolástica', idioma:'Histórico', significado:'Método de teología medieval basado en la argumentación lógica rigurosa y la disputa.'}
+        ]
+      },
+      {
+        id:'l11', titulo:'Confesiones de fe: función y autoridad subordinada',
+        contenido:`<p><span class="dropcap">L</span>as confesiones de fe (Confesión de Westminster, 1646; Segunda Confesión Bautista de Londres, 1689; Confesión de Augsburgo, 1530) son resúmenes doctrinales elaborados por comunidades de creyentes para expresar públicamente lo que entienden que la Escritura enseña, y para preservar la unidad doctrinal frente a la deriva y el error.</p>
+        <p>Su autoridad es siempre <strong>ministerial y subordinada</strong> (norma normata, "norma normada"), nunca <strong>magisterial y suprema</strong> (norma normans, "norma que norma") como la Escritura misma. Esta distinción es la línea divisoria entre la posición evangélica protestante y las tradiciones que otorgan a la tradición eclesial autoridad paralela o superior a la Escritura. Las confesiones son útiles precisamente porque son revisables a la luz de la Escritura, mientras que la Escritura no es revisable a la luz de ninguna tradición humana.</p>`,
+        terminos:[
+          {termino:'norma normans', idioma:'Latín', significado:'"Norma que norma": la Escritura, autoridad última no sujeta a revisión.'},
+          {termino:'norma normata', idioma:'Latín', significado:'"Norma normada": confesiones y credos, autoridad derivada y revisable.'}
+        ]
+      },
+      {
+        id:'l12', titulo:'Hermenéutica teológica: modelos de interpretación',
+        contenido:`<p><span class="dropcap">C</span>ómo se debe leer la Biblia determina, en última instancia, qué doctrina se construye a partir de ella. La prolegómena termina, por tanto, con la pregunta hermenéutica.</p>`,
+        posturas:[
+          {nombre:'Método histórico-gramatical (literal)', resumen:'Busca el significado que el autor original quiso comunicar, según las reglas normales del lenguaje, el género literario y el contexto histórico. Es el método predominante en el evangelicalismo conservador (dispensacionalista y reformado por igual), sin negar el uso legítimo de figuras retóricas, símbolos y profecía apocalíptica según su propio género.'},
+          {nombre:'Método alegórico', resumen:'Predominante en la escuela de Alejandría (Orígenes), busca un significado espiritual "oculto" detrás del sentido literal. Sus críticos señalan que, sin controles claros, permite leer casi cualquier significado en el texto, socavando la determinación objetiva del sentido.'},
+          {nombre:'Crítica histórica liberal', resumen:'Aplica métodos de sospecha histórica que cuestionan la historicidad y unidad de autoría de los textos bíblicos, tratando la Biblia como documento meramente humano. Rechazada por la teología evangélica por partir de presuposiciones naturalistas incompatibles con la doctrina de la inspiración.'},
+          {nombre:'Lectura canónica / redentora-histórica', resumen:'Complementa el método histórico-gramatical leyendo cada pasaje también en su lugar dentro de la historia progresiva de la redención y su cumplimiento en Cristo (Lucas 24:27), sin diluir el sentido literal original del autor humano.'}
+        ],
+        contenidoFinal:`<p>El consenso evangélico mayoritario integra el método histórico-gramatical como base no negociable, enriquecido por la lectura canónica-redentora que conecta cada texto con el desarrollo total de la revelación hasta Cristo. Con esta base hermenéutica establecida, la Fase 2 (Bibliología) profundizará en la naturaleza, inspiración y autoridad de la Escritura misma.</p>`
+      }
+    ],
+    examen:[
+      {pregunta:'¿Qué distingue a la teología sistemática de la teología bíblica?', opciones:['La sistemática usa solo el Nuevo Testamento','La sistemática organiza la doctrina por temas; la bíblica sigue el desarrollo histórico progresivo','No hay diferencia real entre ambas','La bíblica es exclusiva de tradiciones católicas'], correcta:1, explicacion:'La teología bíblica respeta el orden histórico de la revelación; la sistemática organiza el resultado temáticamente.'},
+      {pregunta:'Según Romanos 1:19-20, la revelación general deja al hombre...', opciones:['Salvado automáticamente','Sin excusa, pero no basta para salvación','Completamente ignorante de Dios','Con autoridad igual a la Escritura'], correcta:1, explicacion:'Romanos 1:20 afirma explícitamente que la revelación general deja al hombre "sin excusa", no que lo salve.'},
+      {pregunta:'El término calvinista "accommodatio" se refiere a...', opciones:['Que Dios miente para simplificar','Que Dios adapta la revelación a la capacidad humana sin falsear el contenido','Un método de traducción bíblica moderno','La negación de la Trinidad'], correcta:1, explicacion:'Calvino usa la imagen de una nodriza que "balbucea" con el niño: adaptación, no falsedad.'},
+      {pregunta:'¿Cuál postura afirma que no existe neutralidad racional y que Dios es la precondición de la inteligibilidad misma?', opciones:['Evidencialismo clásico','Fideísmo','Presuposicionalismo','Racionalismo teológico'], correcta:2, explicacion:'El presuposicionalismo (Van Til) sostiene que toda razón parte de presuposiciones últimas, y Dios es la base necesaria para razonar.'},
+      {pregunta:'La "analogía de la fe" significa que...', opciones:['Todo pasaje debe leerse aislado del resto','Los pasajes oscuros se interpretan a la luz de los claros, sin contradecir la Escritura como un todo','La fe no requiere interpretación','Cada denominación crea su propia regla de fe'], correcta:1, explicacion:'Este principio protege la coherencia interna de la Escritura como autora de un único mensaje.'},
+      {pregunta:'¿Cuál es la diferencia entre "norma normans" y "norma normata"?', opciones:['No hay diferencia','La Escritura es norma normada y las confesiones son norma normans','La Escritura es norma normans (autoridad suprema); las confesiones son norma normata (autoridad subordinada y revisable)','Ambas tienen la misma autoridad final'], correcta:2, explicacion:'La Escritura norma sin ser normada por nada; las confesiones son útiles pero revisables a la luz de la Escritura.'}
+    ]
+  },
+  {id:'f2', numero:2, nombre:'Bibliología', desc:'La doctrina de la Escritura: inspiración, inerrancia, canon, autoridad e iluminación.', activa:false, lecciones:[], examen:[]},
+  {id:'f3', numero:3, nombre:'Teología Propia', desc:'La doctrina de Dios: atributos, Trinidad, decretos y providencia.', activa:false, lecciones:[], examen:[]},
+  {id:'f4', numero:4, nombre:'Antropología', desc:'La doctrina del hombre: imagen de Dios, naturaleza (alma, espíritu, cuerpo), origen y propósito.', activa:false, lecciones:[], examen:[]},
+  {id:'f5', numero:5, nombre:'Hamartiología', desc:'La doctrina del pecado: origen, naturaleza, pecado original y sus consecuencias.', activa:false, lecciones:[], examen:[]},
+  {id:'f6', numero:6, nombre:'Cristología', desc:'La persona y obra de Cristo: encarnación, dos naturalezas, muerte, resurrección y ascensión.', activa:false, lecciones:[], examen:[]},
+  {id:'f7', numero:7, nombre:'Pneumatología', desc:'La persona y obra del Espíritu Santo: deidad, dones, bautismo y llenura.', activa:false, lecciones:[], examen:[]},
+  {id:'f8', numero:8, nombre:'Soteriología', desc:'La doctrina de la salvación: elección, llamado, regeneración, justificación, santificación, glorificación.', activa:false, lecciones:[], examen:[]},
+  {id:'f9', numero:9, nombre:'Eclesiología', desc:'La doctrina de la iglesia: naturaleza, ordenanzas, gobierno y misión.', activa:false, lecciones:[], examen:[]},
+  {id:'f10', numero:10, nombre:'Escatología', desc:'Las últimas cosas: milenio, arrebatamiento, resurrección, juicio final y estado eterno.', activa:false, lecciones:[], examen:[]}
+];
+
+/* =========================================================
+   AUTENTICACIÓN
+========================================================= */
+document.getElementById('btn-login').onclick = () => doAuth('login');
+document.getElementById('btn-register').onclick = () => doAuth('register');
+document.getElementById('btn-logout').onclick = () => auth.signOut();
+
+function doAuth(mode){
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const errBox = document.getElementById('login-error');
+  errBox.textContent = '';
+  if(!email || !pass){ errBox.textContent = 'Completa correo y contraseña.'; return; }
+  const action = mode === 'login'
+    ? auth.signInWithEmailAndPassword(email, pass)
+    : auth.createUserWithEmailAndPassword(email, pass);
+  action.catch(err => { errBox.textContent = traducirError(err.code); });
+}
+
+function traducirError(code){
+  const map = {
+    'auth/invalid-email':'Correo inválido.',
+    'auth/user-not-found':'No existe una cuenta con ese correo.',
+    'auth/wrong-password':'Contraseña incorrecta.',
+    'auth/email-already-in-use':'Ese correo ya está registrado.',
+    'auth/weak-password':'La contraseña debe tener al menos 6 caracteres.',
+    'auth/invalid-credential':'Credenciales inválidas.'
+  };
+  return map[code] || 'Error de autenticación. Intenta nuevamente.';
+}
+
+auth.onAuthStateChanged(async user => {
+  if(user){
+    currentUser = user;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').classList.add('visible');
+    document.getElementById('user-email').textContent = user.email;
+    await cargarProgreso();
+    renderSidebar();
+    abrirFase('f1');
+  } else {
+    currentUser = null;
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('app').classList.remove('visible');
+  }
+});
+
+/* =========================================================
+   PERSISTENCIA (Firestore + fallback localStorage)
+========================================================= */
+async function cargarProgreso(){
+  try{
+    const doc = await db.collection('teologia_progreso').doc(currentUser.uid).get();
+    progreso = doc.exists ? (doc.data().progreso || {}) : {};
+  }catch(e){
+    console.warn('Firestore no disponible, usando localStorage', e);
+    progreso = JSON.parse(localStorage.getItem('teologia_progreso_' + (currentUser?.uid||'anon')) || '{}');
+  }
+}
+
+async function guardarProgreso(){
+  try{
+    await db.collection('teologia_progreso').doc(currentUser.uid).set({ progreso, actualizado: new Date().toISOString() });
+  }catch(e){
+    console.warn('Guardando en localStorage como respaldo', e);
+  }
+  localStorage.setItem('teologia_progreso_' + (currentUser?.uid||'anon'), JSON.stringify(progreso));
+  renderSidebar();
+}
+
+/* =========================================================
+   CÁLCULO DE AVANCE
+========================================================= */
+function pctFase(fase){
+  if(!fase.lecciones.length) return 0;
+  const totalLecciones = fase.lecciones.length;
+  const leidas = fase.lecciones.filter(l => progreso[fase.id+'_'+l.id]).length;
+  const examenAprobado = progreso[fase.id+'_examen']?.aprobado;
+  const pctLecciones = (leidas/totalLecciones) * 80;
+  const pctExamen = examenAprobado ? 20 : 0;
+  return Math.round(pctLecciones + pctExamen);
+}
+
+function pctGlobal(){
+  const activas = FASES.filter(f => f.lecciones.length);
+  if(!activas.length) return 0;
+  const suma = activas.reduce((acc,f) => acc + pctFase(f), 0);
+  return Math.round(suma / FASES.length); // dividido entre TODAS las fases (incluye las no construidas aún)
+}
+
+function faseDesbloqueada(fase){
+  if(fase.numero === 1) return true;
+  const anterior = FASES.find(f => f.numero === fase.numero - 1);
+  return anterior && pctFase(anterior) >= 80; // requiere lecciones leídas; el examen suma el resto
+}
+
+/* =========================================================
+   RENDER SIDEBAR
+========================================================= */
+function renderSidebar(){
+  const globalPct = pctGlobal();
+  document.getElementById('global-bar').style.width = globalPct + '%';
+  document.getElementById('global-pct').textContent = globalPct + '%';
+
+  const list = document.getElementById('fase-list');
+  list.innerHTML = '';
+  FASES.forEach(fase => {
+    const pct = pctFase(fase);
+    const desbloqueada = faseDesbloqueada(fase);
+    const item = document.createElement('div');
+    item.className = 'fase-item' + (fase.id===faseActivaId ? ' active':'') + (!desbloqueada ? ' locked':'');
+    item.innerHTML = `
+      <div class="ring">
+        <svg width="34" height="34"><circle cx="17" cy="17" r="14" fill="none" stroke="#262e3d" stroke-width="3"/>
+        <circle cx="17" cy="17" r="14" fill="none" stroke="${pct>0?'#d4ad63':'#262e3d'}" stroke-width="3"
+          stroke-dasharray="${2*Math.PI*14}" stroke-dashoffset="${2*Math.PI*14*(1-pct/100)}" stroke-linecap="round"/></svg>
+        <span class="num">${desbloqueada ? pct : '🔒'}</span>
+      </div>
+      <div class="info">
+        <div class="nombre">${fase.numero}. ${fase.nombre}</div>
+        <div class="meta">${fase.lecciones.length ? fase.lecciones.length+' lecciones' : 'En construcción'}${pct>0?' · '+pct+'%':''}</div>
+      </div>`;
+    if(desbloqueada) item.onclick = () => abrirFase(fase.id);
+    list.appendChild(item);
+  });
+}
+
+/* =========================================================
+   RENDER FASE / LECCIÓN / EXAMEN
+========================================================= */
+function abrirFase(faseId){
+  faseActivaId = faseId;
+  const fase = FASES.find(f => f.id === faseId);
+  if(!fase.lecciones.length){
+    renderPlaceholderFase(fase);
+    renderSidebar();
+    return;
+  }
+  const primeraNoLeida = fase.lecciones.find(l => !progreso[fase.id+'_'+l.id]);
+  abrirLeccion(faseId, (primeraNoLeida || fase.lecciones[0]).id);
+}
+
+function renderPlaceholderFase(fase){
+  const el = document.getElementById('main-inner');
+  el.innerHTML = `
+    <div class="fase-header">
+      <div class="eyebrow">Fase ${fase.numero}</div>
+      <h1>${fase.nombre}</h1>
+      <div class="desc">${fase.desc}</div>
+    </div>
+    <div class="placeholder-fase">
+      <div class="seal-lg">${fase.numero}</div>
+      <p>Esta fase está en construcción. Se irá completando en próximas sesiones, siguiendo la misma profundidad que la Fase 1.</p>
+    </div>`;
+}
+
+function abrirLeccion(faseId, leccionId){
+  faseActivaId = faseId; leccionActivaId = leccionId;
+  const fase = FASES.find(f => f.id === faseId);
+  const idx = fase.lecciones.findIndex(l => l.id === leccionId);
+  const leccion = fase.lecciones[idx];
+  const el = document.getElementById('main-inner');
+
+  const chips = fase.lecciones.map((l,i) => {
+    const done = !!progreso[fase.id+'_'+l.id];
+    const current = l.id === leccionId;
+    return `<div class="leccion-chip ${done?'done':''} ${current?'current':''}" onclick="abrirLeccion('${fase.id}','${l.id}')">
+      <span class="dot"></span>${i+1}</div>`;
+  }).join('');
+
+  let posturasHtml = '';
+  if(leccion.posturas){
+    posturasHtml = `<div class="posturas-box"><div class="titulo">Posturas dentro del evangelicalismo</div>` +
+      leccion.posturas.map(p => `<div class="postura"><div class="nombre">${p.nombre}</div><div class="resumen">${p.resumen}</div></div>`).join('') +
+      `</div>` + (leccion.contenidoFinal || '');
+  }
+
+  let terminosHtml = '';
+  if(leccion.terminos && leccion.terminos.length){
+    terminosHtml = `<div class="terminos-box"><div class="titulo">Términos clave</div>` +
+      leccion.terminos.map(t => `<div class="termino"><span class="voz">${t.termino}</span> <span class="idioma">— ${t.idioma}:</span> ${t.significado}</div>`).join('') +
+      `</div>`;
+  }
+
+  const yaLeida = !!progreso[fase.id+'_'+leccion.id];
+  const esUltima = idx === fase.lecciones.length - 1;
+
+  el.innerHTML = `
+    <div class="fase-header">
+      <div class="eyebrow">Fase ${fase.numero} · ${fase.nombre}</div>
+      <h1>${fase.nombre}</h1>
+    </div>
+    <div class="leccion-nav">${chips}</div>
+    <div class="page">
+      <h2>${leccion.titulo}</h2>
+      <div class="page-sub">Lección ${idx+1} de ${fase.lecciones.length}</div>
+      <div class="page-body">${leccion.contenido}</div>
+      ${terminosHtml}
+      ${posturasHtml}
+      <div class="leccion-actions">
+        <div class="marcado">${yaLeida ? '✓ Lección completada' : ''}</div>
+        <button class="btn ${yaLeida?'btn-ghost':'btn-primary'}" onclick="marcarLeida('${fase.id}','${leccion.id}', ${esUltima})">
+          ${yaLeida ? (esUltima ? 'Ir al examen de fase →' : 'Siguiente lección →') : 'Marcar como leída'}
+        </button>
+      </div>
+    </div>`;
+  renderSidebar();
+}
+
+async function marcarLeida(faseId, leccionId, esUltima){
+  progreso[faseId+'_'+leccionId] = true;
+  await guardarProgreso();
+  const fase = FASES.find(f => f.id === faseId);
+  const idx = fase.lecciones.findIndex(l => l.id === leccionId);
+  if(esUltima){
+    renderExamen(faseId);
+  } else {
+    abrirLeccion(faseId, fase.lecciones[idx+1].id);
+  }
+}
+
+function renderExamen(faseId){
+  const fase = FASES.find(f => f.id === faseId);
+  const el = document.getElementById('main-inner');
+  el.innerHTML = `
+    <div class="fase-header">
+      <div class="eyebrow">Fase ${fase.numero} · ${fase.nombre}</div>
+      <h1>Examen de fase</h1>
+      <div class="desc">Responde para desbloquear la siguiente fase. Necesitas al menos 70% para aprobar.</div>
+    </div>
+    <div class="page" id="examen-box">
+      ${fase.examen.map((q,i) => `
+        <div class="quiz-q" data-q="${i}">
+          <div class="pregunta">${i+1}. ${q.pregunta}</div>
+          ${q.opciones.map((op,oi) => `<button class="opcion" onclick="responder('${faseId}',${i},${oi})">${op}</button>`).join('')}
+          <div class="explicacion" id="exp-${i}" style="display:none;"></div>
+        </div>`).join('')}
+      <div class="leccion-actions">
+        <div></div>
+        <button class="btn btn-primary" onclick="calificarExamen('${faseId}')">Calificar examen</button>
+      </div>
+    </div>`;
+}
+
+const respuestasTemp = {};
+function responder(faseId, qIdx, opIdx){
+  respuestasTemp[qIdx] = opIdx;
+  const fase = FASES.find(f => f.id === faseId);
+  const q = fase.examen[qIdx];
+  const botones = document.querySelectorAll(`.quiz-q[data-q="${qIdx}"] .opcion`);
+  botones.forEach((b,i) => {
+    b.disabled = true;
+    if(i === q.correcta) b.classList.add('correcta');
+    else if(i === opIdx) b.classList.add('incorrecta');
+  });
+  const exp = document.getElementById('exp-'+qIdx);
+  exp.style.display = 'block';
+  exp.textContent = q.explicacion;
+}
+
+async function calificarExamen(faseId){
+  const fase = FASES.find(f => f.id === faseId);
+  const total = fase.examen.length;
+  let correctas = 0;
+  fase.examen.forEach((q,i) => { if(respuestasTemp[i] === q.correcta) correctas++; });
+  const aprobado = (correctas/total) >= 0.7;
+  progreso[faseId+'_examen'] = { score:correctas, total, aprobado };
+  await guardarProgreso();
+
+  const el = document.getElementById('main-inner');
+  const siguienteFase = FASES.find(f => f.numero === fase.numero + 1);
+  el.innerHTML = `
+    <div class="page">
+      <div class="quiz-result">
+        <div class="score">${correctas}/${total}</div>
+        <p style="font-family:var(--serif-body); font-size:16px; margin-top:10px;">
+          ${aprobado ? '¡Aprobado! Has desbloqueado la siguiente fase.' : 'No alcanzaste el 70%. Repasa las lecciones y vuelve a intentarlo.'}
+        </p>
+        <div class="leccion-actions" style="justify-content:center; border:none;">
+          ${!aprobado ? `<button class="btn btn-ghost" onclick="renderExamen('${faseId}')">Reintentar examen</button>` : ''}
+          ${aprobado && siguienteFase ? `<button class="btn btn-primary" onclick="abrirFase('${siguienteFase.id}')">Ir a Fase ${siguienteFase.numero}: ${siguienteFase.nombre} →</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  Object.keys(respuestasTemp).forEach(k => delete respuestasTemp[k]);
+  renderSidebar();
+}
+</script>
+</body>
+</html>
